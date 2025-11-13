@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Professor</title>
+</head>
+
+<body>
+    <h1>Lançamento de Notas</h1>
+
+    <form id="formLogin">
+        <label for="CPF">CPF:</label>
+        <input type="CPF" id="CPF" name="CPF" required />
+        <br />
+
+        <label for="Senha_Hash">Senha:</label>
+        <input type="password" id="Senha_Hash" name="Senha_Hash" required />
+        <br />
+        <button type="submit">Login</button>
+    </form>
+
+    <p id="mensagemErro" style="color: red;"></p>
+
+    <script>
+
+        document.getElementById('formLogin').addEventListener('submit', async (e) => {
+            e.preventDefault(); 
+            const CPF = document.getElementById('CPF').value;
+            const Senha_Hash_Hash = document.getElementById('Senha_Hash').value;
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify({ CPF: CPF, Senha_Hash: Senha_Hash_Hash}), 
+                    credentials: 'include' 
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    alert("Login bem-sucedido!"); 
+                    console.log("Usuário logado:", data); 
+                    window.location.href = '/principal.html';
+                } else {
+                    document.getElementById('mensagemErro').innerText =
+                        data.err || 'Erro no login. Tente novamente.';
+                    console.error('Erro no login:', data);
+                }
+            } catch (error) {
+                console.error('Erro de conexão:', error);
+                document.getElementById('mensagemErro').innerText =
+                    'Erro de conexão. Tente novamente mais tarde.';
+            }
+        });
+    </script>
+</body>
+</html>

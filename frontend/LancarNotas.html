@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <title>Lançamento de Notas e Cadastro de Alunos</title>
+    <style>
+        /* Sara não esquece que fiz essa classe pra deixar as notas baixas bem visíveis.
+           Quando a nota for menor que 7, ela vai ficar vermelha e em negrito pra chamar atenção bem legal djbfhvh. */
+        .alerta-baixa-nota {
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Lançamento de Notas e Cadastro de Alunos</h1>
+
+    <!-- Sara, lembra que esse botão serve pra voltar pra tela principal do sistema -->
+    <button onclick="window.location.href='/principal.html'">Voltar</button>
+    <br /><br />
+
+    <!-- Aqui é o formulário que eu uso pra cadastrar o aluno e lançar a nota -->
+    <form id="formNota">
+        <fieldset>
+            <legend>1. Dados da Disciplina e Nota</legend>
+
+            <!-- Sara, esse select vai ser preenchido automaticamente com as disciplinas que vierem da API -->
+            <label>Selecione a Disciplina:</label><br />
+            <select id="ID_Disciplina" required></select><br /><br />
+
+            <!-- Campo pra digitar a nota final -->
+            <label>Nota Final (0.0 a 10.0):</label><br />
+            <input type="number" step="0.1" id="Nota_Final" min="0" max="10" required /><br />
+
+            <!-- Sara, lembra: esse alerta aparece quando a nota é menor que 7 -->
+            <p id="alertaNota" class="alerta-baixa-nota" style="display:none;">⚠️ Atenção: Nota abaixo de 7.0!</p>
+            <br />
+        </fieldset>
+
+        <fieldset>
+            <legend>2. Dados do Novo Aluno</legend>
+
+            <!-- Campo pro nome completo do aluno -->
+            <label>Nome Completo do Aluno:</label><br />
+            <input type="text" id="Nome_Aluno" required /><br /><br />
+        </fieldset>
+        
+        <!-- Sara, esses dois botões são pra cadastrar ou cancelar o preenchimento -->
+        <button type="submit">Cadastrar Aluno e Lançar Nota</button>
+        <button type="button" onclick="limparForm()">Cancelar</button>
+    </form>
+
+    <br />
+    <!-- Aqui embaixo é onde aparece a lista com os lançamentos já feitos -->
+    <h2>Lançamentos de Notas Registrados</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>ID Lanç.</th>
+                <th>Disciplina</th>
+                <th>Aluno</th>
+                <th>Nota Final</th>
+                <th>Professor Responsável</th>
+                <th>Data de Lançamento</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaNotas"></tbody>
+    </table>
+
+    <script>
+        // Sara, quando a página carregar, já quero que as disciplinas e as notas apareçam automaticamente.
+        document.addEventListener("DOMContentLoaded", () => {
+            carregarDisciplinas(); // Preenche o select com as disciplinas
+            carregarNotas(); // Mostra os lançamentos existentes
+            document.getElementById("formNota").addEventListener("submit", submeterCadastroENota);
+
+            // Esse aqui é pra ficar de olho na nota e exibir o alerta se for menor que 7
+            document.getElementById("Nota_Final").addEventListener("input", verificarAlertaNota);
+        });
+
+        // Função pra preencher o select de disciplinas com dados vindos do servidor
+        function popularSelect(elementId, data, valueKey, textKey) {
+            const select = document.getElementById(elementId);
+            select.innerHTML = '<option value="">Selecione...</option>';
+            data.forEach(item => {
+                const option = document.createElement("option");
+                option.value = item[valueKey];
+                option.textContent = item[textKey];
+                select.appendChild(option);
+            });
+        }
+        
+        // Sara, essa função vai até o servidor pegar as disciplinas e preencher o select
+        async function carregarDisciplinas() {
+            try {
+                const respDisciplinas = await fetch('/api/disciplinas');
+                const disciplinas = await respDisciplinas.json();
+                popularSelect("ID_Disciplina", disciplinas, "ID_Disciplina", "Nome_Disciplina");
+            } catch (error) {
+                console.error("Erro ao carregar Disciplinas:", error);
+            }
+        }
+
+        // Aqui verifico se a nota é menor que 7 pra mostrar o aviso vermelho
+        function verificarAlertaNota() {
+            const nota = parseFloat(document.getElementById("Nota_Final").value);
+            const alerta = document.getElementById("alertaNota");
+
+            if (!isNaN(nota) && nota < 7.0) {
+                alerta.style.display = 'block';
+            } else {
+                alerta.style.display = 'none';
+            }
+        }
+
+        // Sara, essa é a função que realmente envia os dados pro servidor
+        async function submeterCadastroENota(e) {
+            e.preventDefault(); // Não deixa a página recarregar
+            
+            const nomeAluno = document.getElementById("Nome_Aluno").value.trim();
+            if (nomeAluno === "") {
+                alert("O Nome do Aluno é obrigatório.");
+                return;
+            }
+
+            // Aqui junto todas as informações do formulário
+            const dados = {
+                ID_Disciplina: document.getElementById("ID_Disciplina").value,
+                Nome_Aluno: nomeAluno,
+                Nota_Final: parseFloat(document.getElementById("Nota_Final").value),
+            };
+            
+            try {
+                // Envio os dados com POST pra rota da API
+                const response = await fetch('/api/notas', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dados),
+                });
+
+                if (!response.ok) {
+                    const erro = await response.json();
+                    throw new Error(erro.erro || 'Erro desconhecido ao cadastrar aluno e lançar nota');
+                }
+
+                alert("Aluno cadastrado e nota lançada com sucesso!");
+                limparForm();
+                carregarNotas(); // Recarrega a tabela pra mostrar o novo lançamento
+            } catch (error) {
+                console.error("Falha na submissão:", error);
+                alert(`Falha na submissão: ${error.message}`);
+            }
+        }
+        
+        // Sara, aqui é pra deletar um lançamento específico (com confirmação antes)
+        async function deletarNota(idLancamento) {
+            if (!confirm(`Tem certeza que deseja deletar o lançamento de ID ${idLancamento}?`)) {
+                return;
+            }
+            try {
+                const response = await fetch(`/api/notas/${idLancamento}`, {
+                    method: 'DELETE',
+                });
+
+                if (!response.ok) {
+                    const erro = await response.json();
+                    throw new Error(erro.erro || 'Erro ao deletar nota');
+                }
+
+                alert("Lançamento deletado com sucesso!");
+                carregarNotas(); // Atualiza a tabela depois da exclusão
+            } catch (error) {
+                console.error("Erro ao deletar lançamento:", error);
+                alert(`Falha ao deletar: ${error.message}`);
+            }
+        }
+        
+        // Essa função carrega todas as notas cadastradas e joga na tabela
+        async function carregarNotas() {
+            try {
+                const response = await fetch('/api/notas/detalhes'); 
+                if (!response.ok) throw new Error('Falha ao buscar dados da tabela.');
+                const notas = await response.json();
+                renderizarTabelaNotas(notas);
+            } catch (error) {
+                console.error("Erro ao carregar notas:", error);
+                const tbody = document.getElementById("tabelaNotas");
+                tbody.innerHTML = '<tr><td colspan="7">Erro ao carregar lançamentos. Tente recarregar a página.</td></tr>';
+            }
+        }
+
+        // Sara, essa aqui é a responsável por montar a tabela com os dados da API
+        function renderizarTabelaNotas(notas) {
+            const tbody = document.getElementById("tabelaNotas");
+            tbody.innerHTML = "";
+            if (notas.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7">Nenhum lançamento encontrado.</td></tr>';
+                return;
+            }
+
+            notas.forEach((n) => {
+                const tr = document.createElement("tr");
+                
+                const notaFormatada = parseFloat(n.Nota_Final);
+                const ehNotaValida = !isNaN(notaFormatada) && n.Nota_Final !== null;
+                
+                // Se a nota for menor que 7, deixo ela vermelha e em negrito (igual lá em cima)
+                const estiloNota = (ehNotaValida && notaFormatada < 7.0) ? "color: red; font-weight: bold;" : "";
+
+                // Aqui crio cada linha da tabela com os dados do aluno e da disciplina
+                tr.innerHTML = `
+                    <td>${n.ID_Lancamento}</td>
+                    <td>${n.Nome_Disciplina}</td>
+                    <td>${n.Nome_Aluno}</td>
+                    
+                    <td style="${estiloNota}">
+                        ${ehNotaValida ? notaFormatada.toFixed(1) : '-'}
+                    </td>
+                    
+                    <td>${n.Nome_Professor}</td>
+                    <td>${n.Data_Lancamento_Formatada}</td>
+                    <td><button onclick="deletarNota(${n.ID_Lancamento})">Deletar</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Sara, não esquece: essa função limpa o formulário e também tira o alerta de nota baixa
+        function limparForm() {
+            document.getElementById("formNota").reset();
+            document.getElementById("alertaNota").style.display = 'none';
+        }
+    </script>
+</body>
+</html>
